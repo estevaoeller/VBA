@@ -1,4 +1,4 @@
-Attribute VB_Name = "RodapeNormalizar"
+Attribute VB_Name = "RodapeFonte"
 
 Sub MACRO_RODAPE_NORMALIZAR()
 Attribute MACRO_RODAPE_NORMALIZAR.VB_ProcData.VB_Invoke_Func = "Normal.NewMacros.MACRO_RODAPE_NORMALIZAR"

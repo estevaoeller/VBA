@@ -1,4 +1,4 @@
-Attribute VB_Name = "Modulo1"
+Attribute VB_Name = "ModeloMEF"
 
 Private Const RESULTADOS_SHEET As String = "Resultados"
 Private Const CALC_MODE_CELL As String = "H37"

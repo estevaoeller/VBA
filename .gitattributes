@@ -1,0 +1,8 @@
+# Modulos VBA: texto em ANSI (cp1252) com CRLF, como o editor do VBA exporta e importa
+*.bas text eol=crlf working-tree-encoding=cp1252
+*.cls text eol=crlf working-tree-encoding=cp1252
+*.frm text eol=crlf working-tree-encoding=cp1252
+# Add-ins e pastas de trabalho: binarios
+*.xlam binary
+*.xlsm binary
+*.dotm binary

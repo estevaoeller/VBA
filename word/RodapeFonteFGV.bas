@@ -1,9 +1,9 @@
-Attribute VB_Name = "RodapeNormalizar-fontefgv"
+Attribute VB_Name = "RodapeFonteFGV"
 
-Sub MACRO_RODAPE_NORMALIZAR()
-Attribute MACRO_RODAPE_NORMALIZAR.VB_ProcData.VB_Invoke_Func = "Normal.NewMacros.MACRO_RODAPE_NORMALIZAR"
+Sub MACRO_RODAPE_FONTE_FGV()
+Attribute MACRO_RODAPE_FONTE_FGV.VB_ProcData.VB_Invoke_Func = "Normal.NewMacros.MACRO_RODAPE_FONTE_FGV"
 '
-' MACRO_RODAPE_NORMALIZAR Macro
+' MACRO_RODAPE_FONTE_FGV Macro
 '
 '
     ' ============================================================

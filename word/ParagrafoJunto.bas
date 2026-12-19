@@ -1,4 +1,4 @@
-Attribute VB_Name = "JuntoProx"
+Attribute VB_Name = "ParagrafoJunto"
 
 Sub MACRO_JUNTO_PROX()
 Attribute MACRO_JUNTO_PROX.VB_ProcData.VB_Invoke_Func = "Normal.NewMacros.MACRO_JUNTO_PROX"

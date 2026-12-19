@@ -1,4 +1,4 @@
-Attribute VB_Name = "Tabela_Normalizar"
+Attribute VB_Name = "TabelaNormalizar"
 
 Sub Macro_TABELA_NORMALIZAR()
 Attribute Macro_TABELA_NORMALIZAR.VB_ProcData.VB_Invoke_Func = "Normal.NewMacros.Macro_TABELA_NORMALIZAR"
@@ -11,27 +11,27 @@ Attribute Macro_TABELA_NORMALIZAR.VB_ProcData.VB_Invoke_Func = "Normal.NewMacros
     '
     ' Objetivo:
     ' Normalizar a tabela onde o cursor estiver posicionado,
-    ' aplicando padr�o de fonte, alinhamento, espa�amento,
-    ' altura das linhas e formata��o do cabe�alho.
+    ' aplicando padrão de fonte, alinhamento, espaçamento,
+    ' altura das linhas e formatação do cabeçalho.
     '
     ' Regras aplicadas:
-    ' 1. Atua sobre a primeira tabela encontrada na sele��o.
-    ' 2. Remove it�lico de toda a tabela.
+    ' 1. Atua sobre a primeira tabela encontrada na seleção.
+    ' 2. Remove itálico de toda a tabela.
     ' 3. Define fonte Arial Narrow, tamanho 9.
-    ' 4. Centraliza horizontalmente o conte�do das c�lulas.
-    ' 5. Centraliza verticalmente o conte�do das c�lulas.
+    ' 4. Centraliza horizontalmente o conteúdo das células.
+    ' 5. Centraliza verticalmente o conteúdo das células.
     ' 6. Define altura de 0,5 cm para todas as linhas.
     ' 7. Define altura de 0,9 cm para a primeira linha.
-    ' 8. Define a primeira linha como cabe�alho repetido.
-    ' 9. Aplica negrito ao cabe�alho.
+    ' 8. Define a primeira linha como cabeçalho repetido.
+    ' 9. Aplica negrito ao cabeçalho.
     ' ============================================================
 
     Dim tbl As Table
 
     ' ------------------------------------------------------------
-    ' 1. Verifica se o cursor ou a sele��o est� dentro de uma tabela
+    ' 1. Verifica se o cursor ou a seleção está dentro de uma tabela
     ' ------------------------------------------------------------
-    ' Se o cursor n�o estiver dentro de uma tabela, a macro � interrompida.
+    ' Se o cursor não estiver dentro de uma tabela, a macro é interrompida.
     ' Isso evita erro ao tentar aplicar comandos de tabela fora de uma tabela.
     If Selection.Information(wdWithInTable) = False Then
         MsgBox "Coloque o cursor dentro da tabela ou selecione a tabela antes de executar a macro.", vbExclamation

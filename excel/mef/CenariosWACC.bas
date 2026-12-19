@@ -1,4 +1,4 @@
-Attribute VB_Name = "Módulo2"
+Attribute VB_Name = "CenariosWACC"
 Sub ExecutarCenariosWACC()
 
     Dim i As Integer
@@ -18,17 +18,17 @@ Sub ExecutarCenariosWACC()
     ' Define a planilha ativa
     Set ws = ActiveSheet
     
-    ' Pergunte ao usuˆrio o nìmero mˆximo de cenˆrios a serem executados
-    x = InputBox("Insira o nìmero mˆximo de cenˆrios a serem executados:", "Nìmero de Cenˆrios")
+    ' Pergunte ao usuË†rio o nÃ¬mero mË†ximo de cenË†rios a serem executados
+    x = InputBox("Insira o nÃ¬mero mË†ximo de cenË†rios a serem executados:", "NÃ¬mero de CenË†rios")
     
     ' Inicie a contagem de tempo total
     totalStartTime = Timer
     
-    ' Certifique-se de que x _ um nìmero vˆlido
+    ' Certifique-se de que x _ um nÃ¬mero vË†lido
     If IsNumeric(x) And x > 0 Then
         For i = 1 To x
-            ' Defina a c_lula Y60 com o nìmero do cenˆrio atual
-            ws.Cells(60, 25).Value = i ' Coluna Y _ a 25é coluna
+            ' Defina a c_lula Y60 com o nÃ¬mero do cenË†rio atual
+            ws.Cells(60, 25).Value = i ' Coluna Y _ a 25Ã© coluna
             
             ' Inicie a contagem de tempo
             startTime = Timer
@@ -55,13 +55,13 @@ Sub ExecutarCenariosWACC()
             ' Obtenha a data e hora atuais
             currentDateTime = Format(Now, "dd/mm/yyyy hh:mm:ss")
             
-            ' Registre o tempo de execu†o na coluna AE da linha correspondente ao cenˆrioo
-            ws.Cells(60 + i, 31).Value = formattedTime & " - " & currentDateTime ' Coluna AE _ a 31é coluna
+            ' Registre o tempo de execuâ€ o na coluna AE da linha correspondente ao cenË†rioo
+            ws.Cells(60 + i, 31).Value = formattedTime & " - " & currentDateTime ' Coluna AE _ a 31Ã© coluna
             
             ' Copie o resultado das c_lulas AB60:AD60
             Set resultado = ws.Range("AB60:AD60")
             
-            ' Cole o resultado como valores na linha correta correspondente ao cenˆrio atual
+            ' Cole o resultado como valores na linha correta correspondente ao cenË†rio atual
             ws.Range("AB" & 60 + i & ":AD" & 60 + i).Value = resultado.Value
         Next i
         
@@ -74,10 +74,10 @@ Sub ExecutarCenariosWACC()
                              Format((totalElapsedTime Mod 3600) \ 60, "00") & ":" & _
                              Format(totalElapsedTime Mod 60, "00")
                              
-        ' Registre o tempo total de execu†o em AE600
+        ' Registre o tempo total de execuâ€ o em AE600
         ws.Cells(60, 31).Value = formattedTotalTime & " - " & currentDateTime
     Else
-        MsgBox "Por favor, insira um nìmero vˆlido de cenˆrios.", vbExclamation
+        MsgBox "Por favor, insira um nÃ¬mero vË†lido de cenË†rios.", vbExclamation
     End If
     
 End Sub
