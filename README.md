@@ -11,32 +11,43 @@ Os módulos `.bas` são a fonte versionada. O add-in `MacrosEE.xlam` reúne as m
 ├── addins/
 │   └── MacrosEE.xlam
 ├── excel/
-│   ├── mef/
-│   │   ├── ModeloMEF.bas          Contraprestação e taxa por GoalSeek e Solver; cenários
-│   │   └── CenariosWACC.bas       Execução em lote de cenários de WACC
+│   ├── mef/                          Modelo econômico-financeiro (MEF)
+│   │   ├── CalculoCP_TJ.bas          Contraprestação e taxa por GoalSeek e Solver
+│   │   ├── ConvergenciaCP_TJ.bas     CP+TJ até convergir, com botão de parar
+│   │   ├── CalculoCP_Secante.bas     CP+TJ por secante (experimental)
+│   │   ├── Sensibilidade.bas         Grades de sensibilidade de VPL (versão 2)
+│   │   └── CenariosWACC.bas          Cenários de WACC em lote
 │   └── utilitarios/
-│       └── AuditarDependentes.bas Auditoria de dependentes internos e externos
+│       ├── AuditarDependentes.bas    Auditoria de dependentes internos e externos
+│       └── ReexibirNomesOcultos.bas  Torna visíveis os nomes definidos ocultos
 ├── word/
-│   ├── TabelaNormalizar.bas       Padroniza a tabela selecionada
-│   ├── RodapeFonte.bas            Normaliza parágrafos de fonte abaixo de tabelas e figuras
-│   ├── RodapeFonteFGV.bas         Insere "Fonte: Elaboração própria" e formata
-│   └── ParagrafoJunto.bas         Aplica "manter com o próximo"
-└── _arquivo/                      Versões superadas, mantidas só como referência
+│   ├── TabelaNormalizar.bas          Padroniza a tabela selecionada
+│   ├── RodapeFonte.bas               Normaliza parágrafos de fonte
+│   ├── RodapeFonteFGV.bas            Insere "Fonte: Elaboração própria" e formata
+│   └── ParagrafoJunto.bas            Aplica "manter com o próximo"
+├── _arquivo/                         Versões superadas, só como referência
+└── LICENSE
 ```
 
 ## Principais macros
 
 | Arquivo | Macro | Função |
 | --- | --- | --- |
-| `excel/mef/ModeloMEF.bas` | `CALC_CP_GS`, `CALC_TJ_GS`, `CALC_CPeTJ_GS` | Calculam contraprestação e/ou taxa por GoalSeek. |
-| `excel/mef/ModeloMEF.bas` | `CALC_CP_SV`, `CALC_TJ_SV`, `CALC_CPeTJ_SV` | Cálculos equivalentes com o Solver. |
-| `excel/mef/ModeloMEF.bas` | `Rodar_Cenarios` | Percorre cenários e copia resultados para a tabela de controle. |
+| `excel/mef/CalculoCP_TJ.bas` | `CALC_CPeTJ_GS` | Principal. Alterna 5 vezes GoalSeek na contraprestação (`H41`, VPL `D45` a zero) e na taxa (`G41`, ativo `D46` a zero). |
+| `excel/mef/CalculoCP_TJ.bas` | `CALC_CP_GS`, `CALC_TJ_GS` | GoalSeek só da contraprestação ou só da taxa. |
+| `excel/mef/CalculoCP_TJ.bas` | `CALC_CP_SV`, `CALC_TJ_SV`, `CALC_CPeTJ_SV` | Equivalentes com o Solver. |
+| `excel/mef/ConvergenciaCP_TJ.bas` | `CALC_CP_TJ_CONVERGE`, `PararConvergenciaCPTJ` | Repete CP e TJ até a tolerância, com GoalSeek ou Solver, e permite parar. |
+| `excel/mef/CalculoCP_Secante.bas` | `CALC_CP_GS___` | Mesmo objetivo por secante e falsa posição, com cálculo manual. Experimental. |
+| `excel/mef/Sensibilidade.bas` | `RodarSensibilidade` | Acha os blocos da aba `Sensibilidade` (`Calculado em:` na coluna F) e preenche as grades. |
 | `excel/mef/CenariosWACC.bas` | `ExecutarCenariosWACC` | Executa cenários de WACC e registra tempo e resultados. |
 | `excel/utilitarios/AuditarDependentes.bas` | `AuditarDependentes` | Gera a aba `Auditoria` com os dependentes de um intervalo. |
+| `excel/utilitarios/ReexibirNomesOcultos.bas` | `ReexibirNomesOcultos` | Reexibe nomes definidos ocultos. |
 | `word/TabelaNormalizar.bas` | `Macro_TABELA_NORMALIZAR` | Padroniza fonte, alinhamento, espaçamento e cabeçalho da tabela. |
 | `word/RodapeFonte.bas` | `MACRO_RODAPE_NORMALIZAR` | Normaliza parágrafos de fonte e rodapé. |
 | `word/RodapeFonteFGV.bas` | `MACRO_RODAPE_FONTE_FGV` | Insere o texto da fonte e aplica a formatação. |
 | `word/ParagrafoJunto.bas` | `MACRO_JUNTO_PROX` | Mantém o parágrafo junto ao próximo. |
+
+As macros `CALC_*` registram o histórico em `Resultados!B59:B73`. As rotinas `_SV` chamam `SolverReset` direto e exigem a referência ao Solver ligada no editor do VBA.
 
 ## Como usar
 
@@ -73,4 +84,4 @@ Os módulos `.bas` são a fonte versionada. O add-in `MacrosEE.xlam` reúne as m
 
 ## Licença
 
-A definir.
+MIT. Veja `LICENSE`.

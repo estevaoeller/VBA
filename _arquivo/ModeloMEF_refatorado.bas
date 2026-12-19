@@ -1,5 +1,4 @@
-Attribute VB_Name = "ModeloMEF"
-
+Attribute VB_Name = "ModeloMEF_refatorado"
 Private Const RESULTADOS_SHEET As String = "Resultados"
 Private Const CALC_MODE_CELL As String = "H37"
 Private Const CALC_MODE_OPTION_CELL As String = "F59"
@@ -289,4 +288,3 @@ Private Sub HandleCalculationError()
     Application.ScreenUpdating = True
     MsgBox "Ocorreu um erro: " & Err.Description, vbExclamation
 End Sub
-
