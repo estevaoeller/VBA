@@ -1,458 +1,208 @@
 Attribute VB_Name = "CalculoCP_TJ"
-Sub VPLZERO()
-Attribute VPLZERO.VB_ProcData.VB_Invoke_Func = " \n14"
+Option Explicit
+'====================================================================
+' Calibracao da contraprestacao (CP) e da taxa de juros do ativo
+' financeiro (TJ) na aba Resultados.
 '
+'   CP: ajusta H41 ate o VPL (D45) ser zero.
+'   TJ: ajusta G41 ate o saldo final do ativo (D46) ser zero.
+'   CP e TJ dependem uma da outra, por isso o metodo "e" alterna os dois.
+'
+' Se o layout mudar, ajuste SOMENTE as constantes abaixo.
+' Cada rodada grava uma linha no historico (B59, o mais novo em cima).
+'
+' Macros (Alt+F8):
+'   CALC_CPeTJ_GS  CP e TJ por Atingir Meta, ate 5 ciclos (a mais usada)
+'   CALC_CP_GS     so CP por Atingir Meta
+'   CALC_TJ_GS     so TJ por Atingir Meta
+'   CALC_CPeTJ_SV  CP e TJ juntas por Solver
+'   CALC_CP_SV     so CP por Solver
+'   CALC_TJ_SV     so TJ por Solver
+'
+' O Solver e chamado por Application.Run, entao o projeto compila mesmo
+' sem a referencia ao SOLVER.XLAM. Basta o suplemento Solver estar ativo.
+'====================================================================
 
-    Range("D45").GoalSeek Goal:=0, ChangingCell:=Range("h41")
+Private Const ABA_RESULTADOS As String = "Resultados"
+Private Const CEL_MODO As String = "H37"           'modo da planilha (recebe o valor de CEL_MODO_OPCAO)
+Private Const CEL_MODO_OPCAO As String = "F59"     'opcao "Calculo"
+Private Const CEL_VPL As String = "D45"            'VPL alvo
+Private Const CEL_CP As String = "H41"             'contraprestacao do cenario
+Private Const CEL_SALDO As String = "D46"          'saldo final do ativo financeiro (TJ alvo)
+Private Const CEL_TJ As String = "G41"             'taxa de juros do ativo financeiro
+Private Const HIST_COL As String = "B"             'coluna do historico
+Private Const HIST_PRIMEIRA As Long = 59           'linha do registro mais novo
+Private Const HIST_ULTIMA As Long = 73             'linha do registro mais antigo (15 registros)
+Private Const TOLERANCIA As Double = 0.01          'residuo aceito em VPL e saldo
+Private Const CICLOS_PADRAO As Long = 5
 
-    Range("D37").GoalSeek Goal:=0, ChangingCell:=Range("g41")
+Private Enum Metodo
+    mGoalSeek = 1
+    mSolver = 2
+    mSolverConjunto = 3
+End Enum
 
+'--- Macros publicas ------------------------------------------------
+
+Public Sub CALC_CPeTJ_GS()
+    Calibrar "CP+TJ-GS", True, True, mGoalSeek, CICLOS_PADRAO
 End Sub
 
+Public Sub CALC_CP_GS()
+    Calibrar "CP-GS", True, False, mGoalSeek, 1
+End Sub
 
+Public Sub CALC_TJ_GS()
+    Calibrar "TJ-GS", False, True, mGoalSeek, 1
+End Sub
 
-Sub CALC_CP_GS()
-    ' Definir a planilha de trabalho
-    Dim ws As Worksheet
-    Set ws = ThisWorkbook.Sheets("Resultados")
+Public Sub CALC_CPeTJ_SV()
+    Calibrar "CP+TJ-SV", True, True, mSolverConjunto, 1
+End Sub
 
-    ' Definir as células de trabalho como variáveis
-    Dim modoDaPlanilha As Range:         Set modoDaPlanilha = ws.Range("H37")
-    Dim modoPlanilhaOpcao As Range:      Set modoPlanilhaOpcao = ws.Range("F59")
-    
-    Dim vplAlvo As Range:                Set vplAlvo = ws.Range("D45")
-    Dim contraprestacaoCenario As Range: Set contraprestacaoCenario = ws.Range("H41")
-    
-    Dim tjAlvo As Range:                 Set tjAlvo = ws.Range("D46")
-    Dim txjurosatvfinCenario As Range:   Set txjurosatvfinCenario = ws.Range("G41")
-    
-    Dim resultadoMacro As Range:         Set resultadoMacro = ws.Range("B59")
+Public Sub CALC_CP_SV()
+    Calibrar "CP-SV", True, False, mSolver, 1
+End Sub
 
-    ' Mudar a planilha para o modo de cálculo
-    modoDaPlanilha.Value = modoPlanilhaOpcao.Value
+Public Sub CALC_TJ_SV()
+    Calibrar "TJ-SV", False, True, mSolver, 1
+End Sub
 
-    ' Definir variáveis para apresentar o tempo e a data do cálculo
-    Dim startTime As Double
-    Dim MinutesElapsed As String
-    Dim currentDateTime As Date
-    Dim i As Integer
-
-    ' Iniciar o temporizador
-    startTime = Timer
-
-    Application.ScreenUpdating = False
-    On Error GoTo ErrorHandler
-
-    ' Executar o Atingir Meta (Goal Seek) de forma iterativa para estabilizar os dois valores
-    For i = 1 To 1
-        vplAlvo.GoalSeek Goal:=0, ChangingCell:=contraprestacaoCenario
-'       tjAlvo.GoalSeek Goal:=0, ChangingCell:=txjurosatvfinCenario
+'--- Para uso de outras macros (ex.: CenariosWACC) -------------------
+' Calibra CP e TJ por Atingir Meta na aba informada, sem mexer no
+' historico nem no modo da planilha. Devolve False se algum ajuste
+' nao convergiu.
+Public Function ZerarVPLeTJ(ws As Worksheet, Optional ByVal ciclos As Long = CICLOS_PADRAO) As Boolean
+    Dim i As Long
+    ZerarVPLeTJ = True
+    For i = 1 To ciclos
+        If Not ws.Range(CEL_VPL).GoalSeek(Goal:=0, ChangingCell:=ws.Range(CEL_CP)) Then ZerarVPLeTJ = False
+        If Not ws.Range(CEL_SALDO).GoalSeek(Goal:=0, ChangingCell:=ws.Range(CEL_TJ)) Then ZerarVPLeTJ = False
+        If Abs(ws.Range(CEL_VPL).Value2) <= TOLERANCIA And Abs(ws.Range(CEL_SALDO).Value2) <= TOLERANCIA Then Exit For
     Next i
+End Function
 
-    ' Determinar quanto tempo o código levou para ser executado
-    MinutesElapsed = Format((Timer - startTime) / 86400, "hh:mm:ss")
+'--- Motor ----------------------------------------------------------
 
-    ' Obter a data e hora atual
-    currentDateTime = Now
+Private Sub Calibrar(ByVal rotulo As String, ByVal resolverCP As Boolean, ByVal resolverTJ As Boolean, _
+                     ByVal how As Metodo, ByVal ciclos As Long)
+    Dim ws As Worksheet, wsAtiva As Object
+    Dim t0 As Double, i As Long, usados As Long
+    Dim ok As Boolean, tela As Boolean
+    Dim msg As String, tx As String, errNum As Long, errDesc As String
 
-    ' Deslocar o histórico de resultados para baixo (mantendo 15 registros: de B59 até B73)
-    ws.Range("B60:B73").Value = ws.Range("B59:B72").Value
-    
-    ' Limpa a 16ª posição (B74) caso algum dado tenha escapado
-    ws.Range("B74").ClearContents
+    On Error Resume Next
+    Set ws = ThisWorkbook.Worksheets(ABA_RESULTADOS)
+    On Error GoTo 0
+    If ws Is Nothing Then
+        MsgBox "Nao achei a aba """ & ABA_RESULTADOS & """.", vbExclamation, rotulo
+        Exit Sub
+    End If
 
-    ' Escrever o novo tempo de execução e a data na primeira célula de resultado (B59)
-    resultadoMacro.Value = "CP-GS: Resultado em " & MinutesElapsed & " - " & Format(currentDateTime, "dd/mm/yyyy hh:mm:ss")
+    tela = Application.ScreenUpdating
+    Set wsAtiva = ActiveSheet
+    On Error GoTo Falha
 
-    ' Notificar o usuário com uma caixa de mensagem
-    ' MsgBox "This code ran successfully on " & CurrentDate & " in " & MinutesElapsed & " minutes", vbInformation
+    ws.Range(CEL_MODO).Value = ws.Range(CEL_MODO_OPCAO).Value
+    Application.ScreenUpdating = False
+    If how <> mGoalSeek Then ws.Activate      'o Solver trabalha melhor na aba ativa
+    t0 = Timer
+    ok = True
 
-    ws.Calculate
-    Beep
-    Application.Wait Now + TimeValue("00:00:01")
+    If how = mSolverConjunto Then
+        usados = 1
+        SolverReset
+        SolverOk ws.Range(CEL_VPL).Address, 3, 0, ws.Range(CEL_CP).Address & "," & ws.Range(CEL_TJ).Address
+        SolverAdd ws.Range(CEL_SALDO).Address, 2, "0"
+        ok = SolverOkResultado(SolverSolve())
+    Else
+        For i = 1 To ciclos
+            usados = i
+            If resolverCP Then ok = Resolver(ws, CEL_VPL, CEL_CP, how) And ok
+            If resolverTJ Then ok = Resolver(ws, CEL_SALDO, CEL_TJ, how) And ok
+            Application.Calculate
+            If ciclos > 1 And Convergiu(ws, resolverCP, resolverTJ) Then Exit For
+        Next i
+    End If
 
-    Application.ScreenUpdating = True
+    Application.Calculate
+    tx = "Resultado em " & Format(Decorrido(t0) / 86400, "hh:mm:ss") & " (" & usados & IIf(usados = 1, " ciclo", " ciclos") & ")"
+    If resolverCP Then tx = tx & " | VPL " & Format(ws.Range(CEL_VPL).Value2, "0.000000")
+    If resolverTJ Then tx = tx & " | Saldo " & Format(ws.Range(CEL_SALDO).Value2, "0.000000")
+    If Not ok Then tx = tx & " | NAO CONVERGIU"
+    GravarHistorico ws, rotulo & ": " & tx & " - " & Format(Now, "dd/mm/yyyy hh:mm:ss")
+
+Saida:
+    Application.ScreenUpdating = tela
+    On Error Resume Next
+    If how <> mGoalSeek Then wsAtiva.Activate
+    On Error GoTo 0
+    If errNum <> 0 Then
+        MsgBox "Erro " & errNum & ": " & errDesc & IIf(how <> mGoalSeek, vbCrLf & vbCrLf & _
+               "Se o Solver nao esta carregado: Arquivo > Opcoes > Suplementos > Gerenciar Suplementos do Excel > Solver.", ""), _
+               vbExclamation, rotulo
+    ElseIf Not ok Then
+        MsgBox "O ajuste nao convergiu. Veja o historico em " & HIST_COL & HIST_PRIMEIRA & ".", vbExclamation, rotulo
+    Else
+        Beep
+    End If
     Exit Sub
 
-ErrorHandler:
-    ' Lidar com erros e garantir que a tela volte a atualizar
-    Application.ScreenUpdating = True
-    MsgBox "Ocorreu um erro: " & Err.Description, vbExclamation
+Falha:
+    errNum = Err.Number
+    errDesc = Err.Description
+    ok = True
+    Resume Saida
 End Sub
 
+Private Function Resolver(ws As Worksheet, ByVal celAlvo As String, ByVal celMuda As String, ByVal how As Metodo) As Boolean
+    If how = mSolver Then
+        SolverReset
+        SolverOk ws.Range(celAlvo).Address, 3, 0, ws.Range(celMuda).Address
+        Resolver = SolverOkResultado(SolverSolve())
+    Else
+        Resolver = ws.Range(celAlvo).GoalSeek(Goal:=0, ChangingCell:=ws.Range(celMuda))
+    End If
+End Function
 
+Private Function Convergiu(ws As Worksheet, ByVal comCP As Boolean, ByVal comTJ As Boolean) As Boolean
+    Convergiu = (Not comCP Or Abs(ws.Range(CEL_VPL).Value2) <= TOLERANCIA) And _
+                (Not comTJ Or Abs(ws.Range(CEL_SALDO).Value2) <= TOLERANCIA)
+End Function
 
+'--- Solver via Application.Run (sem referencia ao suplemento) ------
 
-Sub CALC_TJ_GS()
-    ' Definir a planilha de trabalho
-    Dim ws As Worksheet
-    Set ws = ThisWorkbook.Sheets("Resultados")
-
-    ' Definir as células de trabalho como variáveis
-    Dim modoDaPlanilha As Range:         Set modoDaPlanilha = ws.Range("H37")
-    Dim modoPlanilhaOpcao As Range:      Set modoPlanilhaOpcao = ws.Range("F59")
-    
-    Dim vplAlvo As Range:                Set vplAlvo = ws.Range("D45")
-    Dim contraprestacaoCenario As Range: Set contraprestacaoCenario = ws.Range("H41")
-    
-    Dim tjAlvo As Range:                 Set tjAlvo = ws.Range("D46")
-    Dim txjurosatvfinCenario As Range:   Set txjurosatvfinCenario = ws.Range("G41")
-    
-    Dim resultadoMacro As Range:         Set resultadoMacro = ws.Range("B59")
-
-    ' Mudar a planilha para o modo de cálculo
-    modoDaPlanilha.Value = modoPlanilhaOpcao.Value
-
-    ' Definir variáveis para apresentar o tempo e a data do cálculo
-    Dim startTime As Double
-    Dim MinutesElapsed As String
-    Dim currentDateTime As Date
-    Dim i As Integer
-
-    ' Iniciar o temporizador
-    startTime = Timer
-
-    Application.ScreenUpdating = False
-    On Error GoTo ErrorHandler
-
-    ' Executar o Atingir Meta (Goal Seek) de forma iterativa para estabilizar os dois valores
-    For i = 1 To 1
-'        vplAlvo.GoalSeek Goal:=0, ChangingCell:=contraprestacaoCenario
-       tjAlvo.GoalSeek Goal:=0, ChangingCell:=txjurosatvfinCenario
-    Next i
-
-    ' Determinar quanto tempo o código levou para ser executado
-    MinutesElapsed = Format((Timer - startTime) / 86400, "hh:mm:ss")
-
-    ' Obter a data e hora atual
-    currentDateTime = Now
-
-    ' Deslocar o histórico de resultados para baixo (mantendo 15 registros: de B59 até B73)
-    ws.Range("B60:B73").Value = ws.Range("B59:B72").Value
-    
-    ' Limpa a 16ª posição (B74) caso algum dado tenha escapado
-    ws.Range("B74").ClearContents
-
-    ' Escrever o novo tempo de execução e a data na primeira célula de resultado (B59)
-    resultadoMacro.Value = "TJ-GS: Resultado em " & MinutesElapsed & " - " & Format(currentDateTime, "dd/mm/yyyy hh:mm:ss")
-
-    ' Notificar o usuário com uma caixa de mensagem
-    ' MsgBox "This code ran successfully on " & CurrentDate & " in " & MinutesElapsed & " minutes", vbInformation
-
-    ws.Calculate
-    Beep
-    Application.Wait Now + TimeValue("00:00:01")
-
-    Application.ScreenUpdating = True
-    Exit Sub
-
-ErrorHandler:
-    ' Lidar com erros e garantir que a tela volte a atualizar
-    Application.ScreenUpdating = True
-    MsgBox "Ocorreu um erro: " & Err.Description, vbExclamation
-End Sub
-
-Sub VPLZERO_SOLVER()
-
-
-    ' Primeiro problema:
-    ' Faz D45 = 0 alterando H41
+Private Sub SolverReset()
     Application.Run "Solver.xlam!SolverReset"
-    Application.Run "Solver.xlam!SolverOk", Range("D45"), 3, 0, Range("H41")
-    Application.Run "Solver.xlam!SolverSolve", True
-
-    ' Segundo problema:
-    ' Faz D37 = 0 alterando G41
-    Application.Run "Solver.xlam!SolverReset"
-    Application.Run "Solver.xlam!SolverOk", Range("D37"), 3, 0, Range("G41")
-    Application.Run "Solver.xlam!SolverSolve", True
-
 End Sub
 
-
-Sub CALC_CPeTJ_GS()
-    ' Definir a planilha de trabalho
-    Dim ws As Worksheet
-    Set ws = ThisWorkbook.Sheets("Resultados")
-
-    ' Definir as células de trabalho como variáveis
-    Dim modoDaPlanilha As Range:         Set modoDaPlanilha = ws.Range("H37")
-    Dim modoPlanilhaOpcao As Range:      Set modoPlanilhaOpcao = ws.Range("F59")
-    
-    Dim vplAlvo As Range:                Set vplAlvo = ws.Range("D45")
-    Dim contraprestacaoCenario As Range: Set contraprestacaoCenario = ws.Range("H41")
-    
-    Dim tjAlvo As Range:                 Set tjAlvo = ws.Range("D46")
-    Dim txjurosatvfinCenario As Range:   Set txjurosatvfinCenario = ws.Range("G41")
-    
-    Dim resultadoMacro As Range:         Set resultadoMacro = ws.Range("B59")
-
-    ' Mudar a planilha para o modo de cálculo
-    modoDaPlanilha.Value = modoPlanilhaOpcao.Value
-
-    ' Definir variáveis para apresentar o tempo e a data do cálculo
-    Dim startTime As Double
-    Dim MinutesElapsed As String
-    Dim currentDateTime As Date
-    Dim i As Integer
-
-    ' Iniciar o temporizador
-    startTime = Timer
-
-    Application.ScreenUpdating = False
-    On Error GoTo ErrorHandler
-
-    ' Executar o Atingir Meta (Goal Seek) de forma iterativa para estabilizar os dois valores
-    For i = 1 To 5
-        vplAlvo.GoalSeek Goal:=0, ChangingCell:=contraprestacaoCenario
-        tjAlvo.GoalSeek Goal:=0, ChangingCell:=txjurosatvfinCenario
-    Next i
-
-    ' Determinar quanto tempo o código levou para ser executado
-    MinutesElapsed = Format((Timer - startTime) / 86400, "hh:mm:ss")
-
-    ' Obter a data e hora atual
-    currentDateTime = Now
-
-    ' Deslocar o histórico de resultados para baixo (mantendo 15 registros: de B59 até B73)
-    ws.Range("B60:B73").Value = ws.Range("B59:B72").Value
-    
-    ' Limpa a 16ª posição (B74) caso algum dado tenha escapado
-    ws.Range("B74").ClearContents
-
-    ' Escrever o novo tempo de execução e a data na primeira célula de resultado (B59)
-    resultadoMacro.Value = "CP+TJ-GS: Resultado em " & MinutesElapsed & " - " & Format(currentDateTime, "dd/mm/yyyy hh:mm:ss")
-
-    ' Notificar o usuário com uma caixa de mensagem
-    ' MsgBox "This code ran successfully on " & CurrentDate & " in " & MinutesElapsed & " minutes", vbInformation
-
-    ws.Calculate
-    Beep
-    Application.Wait Now + TimeValue("00:00:01")
-
-    Application.ScreenUpdating = True
-    Exit Sub
-
-ErrorHandler:
-    ' Lidar com erros e garantir que a tela volte a atualizar
-    Application.ScreenUpdating = True
-    MsgBox "Ocorreu um erro: " & Err.Description, vbExclamation
+Private Sub SolverOk(ByVal setCell As String, ByVal tipo As Long, ByVal valorDe As Double, ByVal mudando As String)
+    Application.Run "Solver.xlam!SolverOk", setCell, tipo, valorDe, mudando
 End Sub
 
-
-
-
-
-
-Sub CALC_CPeTJ_SV()
-    ' Calcula a contraprestação e a taxa de juros simultaneamente usando o Solver, buscando um VPL de zero e uma TJ de zero. O resultado é registrado com o tempo de execução e a data.
-    ' USa o Solver para encontrar a solução ótima, considerando as interdependências entre as variáveis, o que pode levar a um resultado mais preciso e eficiente em comparação com o Goal Seek iterativo.
-    'Definir a planilha de trabalho
-    Dim ws As Worksheet
-    Set ws = ThisWorkbook.Sheets("Resultados")
-
-    ' Definir as células de trabalho como variáveis
-    Dim modoDaPlanilha As Range:         Set modoDaPlanilha = ws.Range("H37")
-    Dim modoPlanilhaOpcao As Range:      Set modoPlanilhaOpcao = ws.Range("F59")
-    
-    Dim vplAlvo As Range:                Set vplAlvo = ws.Range("D45")
-    Dim contraprestacaoCenario As Range: Set contraprestacaoCenario = ws.Range("H41")
-    
-    Dim tjAlvo As Range:                 Set tjAlvo = ws.Range("D46")
-    Dim txjurosatvfinCenario As Range:   Set txjurosatvfinCenario = ws.Range("G41")
-    
-    Dim resultadoMacro As Range:         Set resultadoMacro = ws.Range("B59")
-
-    ' Mudar a planilha para o modo de cálculo
-    modoDaPlanilha.Value = modoPlanilhaOpcao.Value
-
-    ' Definir variáveis para apresentar o tempo e a data do cálculo
-    Dim startTime As Double
-    Dim MinutesElapsed As String
-    Dim currentDateTime As Date
-
-    ' Iniciar o temporizador
-    startTime = Timer
-
-    Application.ScreenUpdating = False
-    On Error GoTo ErrorHandler
-
-    ' O Solver funciona de forma mais confiável na planilha ativa
-    ws.Activate
-    
-    ' Executar o Solver para encontrar as duas variáveis simultaneamente
-    SolverReset
-    ' Define o objetivo principal: vplAlvo = 0, mudando as duas células de cenário
-    SolverOk SetCell:=vplAlvo.Address, MaxMinVal:=3, ValueOf:=0, ByChange:=contraprestacaoCenario.Address & "," & txjurosatvfinCenario.Address
-    ' Adiciona a restrição: tjAlvo = 0
-    SolverAdd CellRef:=tjAlvo.Address, Relation:=2, FormulaText:="0"
-    ' Resolve sem exibir a caixa de diálogo do Solver
-    SolverSolve UserFinish:=True
-
-    ' Determinar quanto tempo o código levou para ser executado
-    MinutesElapsed = Format((Timer - startTime) / 86400, "hh:mm:ss")
-
-    ' Obter a data e hora atual
-    currentDateTime = Now
-
-    ' Deslocar o histórico de resultados para baixo (mantendo 15 registros: de B59 até B73)
-    ws.Range("B60:B73").Value = ws.Range("B59:B72").Value
-    
-    ' Limpa a 16ª posição (B74) caso algum dado tenha escapado
-    ws.Range("B74").ClearContents
-
-    ' Escrever o novo tempo de execução e a data na primeira célula de resultado (B59)
-    resultadoMacro.Value = "CP+TJ-SV: Resultado em " & MinutesElapsed & " - " & Format(currentDateTime, "dd/mm/yyyy hh:mm:ss")
-
-    ' Notificar o usuário com uma caixa de mensagem
-    ' MsgBox "This code ran successfully on " & CurrentDate & " in " & MinutesElapsed & " minutes", vbInformation
-
-    ws.Calculate
-    Beep
-    Application.Wait Now + TimeValue("00:00:01")
-
-    Application.ScreenUpdating = True
-    Exit Sub
-
-ErrorHandler:
-    ' Lidar com erros e garantir que a tela volte a atualizar
-    Application.ScreenUpdating = True
-    MsgBox "Ocorreu um erro: " & Err.Description, vbExclamation
+Private Sub SolverAdd(ByVal celula As String, ByVal relacao As Long, ByVal formula As String)
+    Application.Run "Solver.xlam!SolverAdd", celula, relacao, formula
 End Sub
 
+Private Function SolverSolve() As Long
+    SolverSolve = CLng(Application.Run("Solver.xlam!SolverSolve", True))
+End Function
 
+'Codigos do Solver: 0 a 2 = achou solucao; acima disso, falhou.
+Private Function SolverOkResultado(ByVal codigo As Long) As Boolean
+    SolverOkResultado = (codigo >= 0 And codigo <= 2)
+End Function
 
+'--- Apoio ----------------------------------------------------------
 
-Sub CALC_CP_SV()
-    ' Definir a planilha de trabalho
-    Dim ws As Worksheet
-    Set ws = ThisWorkbook.Sheets("Resultados")
-
-    ' Definir as células de trabalho como variáveis
-    Dim modoDaPlanilha As Range:         Set modoDaPlanilha = ws.Range("H37")
-    Dim modoPlanilhaOpcao As Range:      Set modoPlanilhaOpcao = ws.Range("F59")
-    Dim vplAlvo As Range:                Set vplAlvo = ws.Range("D45")
-    Dim contraprestacaoCenario As Range: Set contraprestacaoCenario = ws.Range("H41")
-    Dim resultadoMacro As Range:         Set resultadoMacro = ws.Range("B59")
-
-    ' Mudar a planilha para o modo de cálculo
-    modoDaPlanilha.Value = modoPlanilhaOpcao.Value
-
-    ' Definir variáveis para apresentar o tempo e a data do cálculo
-    Dim startTime As Double
-    Dim MinutesElapsed As String
-    Dim currentDateTime As Date
-
-    ' Iniciar o temporizador
-    startTime = Timer
-
-    Application.ScreenUpdating = False
-    On Error GoTo ErrorHandler
-
-    ' O Solver funciona de forma mais confiável na planilha ativa
-    ws.Activate
-
-    ' Executar o Solver para encontrar a contraprestação que zera o VPL
-    SolverReset
-    SolverOk SetCell:=vplAlvo.Address, MaxMinVal:=3, ValueOf:=0, ByChange:=contraprestacaoCenario.Address
-    SolverSolve UserFinish:=True
-
-
-    ' Determinar quanto tempo o código levou para ser executado
-    MinutesElapsed = Format((Timer - startTime) / 86400, "hh:mm:ss")
-
-    ' Obter a data e hora atual
-    currentDateTime = Now
-
-    ' Deslocar o histórico de resultados para baixo (mantendo 15 registros: de B59 até B73)
-    ws.Range("B60:B73").Value = ws.Range("B59:B72").Value
-    
-    ' Limpa a 16ª posição (B74) caso algum dado tenha escapado
-    ws.Range("B74").ClearContents
-
-    ' Escrever o novo tempo de execução e a data na primeira célula de resultado (B59)
-    resultadoMacro.Value = "CP-SV: Resultado em " & MinutesElapsed & " - " & Format(currentDateTime, "dd/mm/yyyy hh:mm:ss")
-
-    ' Notificar o usuário com uma caixa de mensagem
-    ' MsgBox "This code ran successfully on " & CurrentDate & " in " & MinutesElapsed & " minutes", vbInformation
-
-    ws.Calculate
-    Beep
-    Application.Wait Now + TimeValue("00:00:01")
-
-    Application.ScreenUpdating = True
-    Exit Sub
-
-ErrorHandler:
-    ' Lidar com erros e garantir que a tela volte a atualizar
-    Application.ScreenUpdating = True
-    MsgBox "Ocorreu um erro: " & Err.Description, vbExclamation
+Private Sub GravarHistorico(ws As Worksheet, ByVal texto As String)
+    ws.Range(HIST_COL & HIST_PRIMEIRA + 1 & ":" & HIST_COL & HIST_ULTIMA).Value = _
+        ws.Range(HIST_COL & HIST_PRIMEIRA & ":" & HIST_COL & HIST_ULTIMA - 1).Value
+    ws.Range(HIST_COL & HIST_ULTIMA + 1).ClearContents
+    ws.Range(HIST_COL & HIST_PRIMEIRA).Value = texto
 End Sub
 
-
-
-Sub CALC_TJ_SV()
-    ' Definir a planilha de trabalho
-    Dim ws As Worksheet
-    Set ws = ThisWorkbook.Sheets("Resultados")
-
-    ' Definir as células de trabalho como variáveis
-    Dim modoDaPlanilha As Range:         Set modoDaPlanilha = ws.Range("H37")
-    Dim modoPlanilhaOpcao As Range:      Set modoPlanilhaOpcao = ws.Range("F59")
-    Dim tjAlvo As Range:                 Set tjAlvo = ws.Range("D46")
-    Dim txjurosatvfinCenario As Range:   Set txjurosatvfinCenario = ws.Range("G41")
-    Dim resultadoMacro As Range:         Set resultadoMacro = ws.Range("B59")
-
-    ' Mudar a planilha para o modo de cálculo
-    modoDaPlanilha.Value = modoPlanilhaOpcao.Value
-
-    ' Definir variáveis para apresentar o tempo e a data do cálculo
-    Dim startTime As Double
-    Dim MinutesElapsed As String
-    Dim currentDateTime As Date
-
-    ' Iniciar o temporizador
-    startTime = Timer
-
-    Application.ScreenUpdating = False
-    On Error GoTo ErrorHandler
-
-    ' O Solver funciona de forma mais confiável na planilha ativa
-    ws.Activate
-
-    ' Executar o Solver para encontrar a TJ que zera o Ativo Financeiro
-    SolverReset
-    SolverOk SetCell:=tjAlvo.Address, MaxMinVal:=3, ValueOf:=0, ByChange:=txjurosatvfinCenario.Address
-    SolverSolve UserFinish:=True
-
-
-    ' Determinar quanto tempo o código levou para ser executado
-    MinutesElapsed = Format((Timer - startTime) / 86400, "hh:mm:ss")
-
-    ' Obter a data e hora atual
-    currentDateTime = Now
-
-    ' Deslocar o histórico de resultados para baixo (mantendo 15 registros: de B59 até B73)
-    ws.Range("B60:B73").Value = ws.Range("B59:B72").Value
-    
-    ' Limpa a 16ª posição (B74) caso algum dado tenha escapado
-    ws.Range("B74").ClearContents
-
-    ' Escrever o novo tempo de execução e a data na primeira célula de resultado (B59)
-    resultadoMacro.Value = "TJ-SV: Resultado em " & MinutesElapsed & " - " & Format(currentDateTime, "dd/mm/yyyy hh:mm:ss")
-
-    ' Notificar o usuário com uma caixa de mensagem
-    ' MsgBox "This code ran successfully on " & CurrentDate & " in " & MinutesElapsed & " minutes", vbInformation
-
-    ws.Calculate
-    Beep
-    Application.Wait Now + TimeValue("00:00:01")
-
-    Application.ScreenUpdating = True
-    Exit Sub
-
-ErrorHandler:
-    ' Lidar com erros e garantir que a tela volte a atualizar
-    Application.ScreenUpdating = True
-    MsgBox "Ocorreu um erro: " & Err.Description, vbExclamation
-End Sub
+Private Function Decorrido(ByVal t0 As Double) As Double
+    Decorrido = Timer - t0
+    If Decorrido < 0 Then Decorrido = Decorrido + 86400    'passou da meia-noite
+End Function

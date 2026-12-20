@@ -1,4 +1,4 @@
-Attribute VB_Name = "ReexibirNomesOcultos"
+Attribute VB_Name = "NomesOcultos"
 Sub ReexibirNomesOcultos()
     Dim n As Name
     For Each n In ThisWorkbook.Names

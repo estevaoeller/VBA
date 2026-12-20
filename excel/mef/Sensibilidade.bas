@@ -38,6 +38,7 @@ Public Sub RodarSensibilidade()
     Dim tIni As Double, tBloco As Double, tt As Double, tCalc As Double
     Dim res() As Variant, msg As String, resumo As String, emAndamento As String
     Dim cancelado As Boolean, errNum As Long, errDesc As String
+    Dim calcOrig As Long
                                         
     Set ws = ThisWorkbook.Worksheets("Sensibilidade")
     Set celOpex = ws.Range("D8")
@@ -122,6 +123,7 @@ Public Sub RodarSensibilidade()
     Next k
                                         
     '--- 4. Preparar ---
+    calcOrig = Application.Calculation
     opexOrig = celOpex.Value
     capexOrig = celCapex.Value
     On Error GoTo Limpar
@@ -205,7 +207,7 @@ Limpar:
     On Error Resume Next
     celOpex.Value = opexOrig
     celCapex.Value = capexOrig
-    Application.Calculation = xlCalculationAutomatic
+    Application.Calculation = calcOrig
     Application.Calculate
     Application.EnableEvents = True
     Application.ScreenUpdating = True
@@ -218,12 +220,12 @@ Limpar:
         msg = "Cancelado com Esc." & vbCrLf & vbCrLf
         If Len(resumo) > 0 Then msg = msg & "Concluídos:" & vbCrLf & resumo & vbCrLf
         If Len(emAndamento) > 0 Then msg = msg & emAndamento & ": interrompido, manteve os valores anteriores." & vbCrLf
-        MsgBox msg & "D8, D9 e o cálculo foram restaurados.", vbExclamation, "Sensibilidade"
+        MsgBox msg & "D8, D9 e o modo de cálculo foram restaurados.", vbExclamation, "Sensibilidade"
     ElseIf errNum <> 0 Then
         msg = "Erro " & errNum & ": " & errDesc & vbCrLf & vbCrLf
         If Len(resumo) > 0 Then msg = msg & "Concluídos:" & vbCrLf & resumo & vbCrLf
         If Len(emAndamento) > 0 Then msg = msg & emAndamento & ": manteve os valores anteriores." & vbCrLf
-        MsgBox msg & "D8, D9 e o cálculo foram restaurados.", vbCritical, "Sensibilidade"
+        MsgBox msg & "D8, D9 e o modo de cálculo foram restaurados.", vbCritical, "Sensibilidade"
     Else
         MsgBox "Concluído em " & FormatarTempo(Decorrido(tIni)) & "." & vbCrLf & vbCrLf & resumo, vbInformation, "Sensibilidade"
     End If
