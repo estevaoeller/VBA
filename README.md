@@ -15,7 +15,7 @@ Os módulos `.bas` são a fonte versionada. O add-in `MacrosEE.xlam` reúne as m
 │   │   ├── CalculoCP_TJ.bas              Contraprestação e taxa por GoalSeek e Solver (motor único)
 │   │   ├── ConvergenciaCP_TJ.bas         CP+TJ até convergir, com botão de parar
 │   │   ├── CalculoCP_Secante.bas         CP+TJ por secante (experimental)
-│   │   ├── Sensibilidade.bas             Grades de sensibilidade de VPL (versão 2)
+│   │   ├── Sensibilidade.bas             Grades de sensibilidade Opex x Capex (versão 3)
 │   │   └── CenariosWACC.bas              Cenários de WACC em lote
 │   └── utilitarios/
 │       ├── PreparoParaEnvio.bas          Tudo no A1 com zoom 100%, checklist de envio, cópia datada
@@ -48,7 +48,7 @@ Os módulos `.bas` são a fonte versionada. O add-in `MacrosEE.xlam` reúne as m
 | `excel/mef/CalculoCP_TJ.bas` | `ZerarVPLeTJ` (função) | Para outras macros: calibra CP e TJ na aba informada, sem histórico. |
 | `excel/mef/ConvergenciaCP_TJ.bas` | `CALC_CP_TJ_CONVERGE`, `PararConvergenciaCPTJ` | Repete CP e TJ até a tolerância, com GoalSeek ou Solver, e permite parar. |
 | `excel/mef/CalculoCP_Secante.bas` | `CALC_CP_GS___` | Mesmo objetivo por secante e falsa posição, com cálculo manual. Experimental. |
-| `excel/mef/Sensibilidade.bas` | `RodarSensibilidade` | Acha os blocos da aba `Sensibilidade` (`Calculado em:` na coluna F) e preenche as grades. |
+| `excel/mef/Sensibilidade.bas` | `RodarSensibilidade` | Acha os blocos da aba `Sensibilidade` (`Calculado em:` na coluna F) e preenche as grades, com Opex nas linhas (`D90`) e Capex nas colunas (`D91`). No bloco de VCPM, resolve a contraprestação para VPL zero em cada célula. |
 | `excel/mef/CenariosWACC.bas` | `ExecutarCenariosWACC` | Executa cenários de WACC na aba ativa e registra tempo e resultados. Usa `ZerarVPLeTJ`. |
 
 ### Excel: utilitários
@@ -130,6 +130,14 @@ As macros `CALC_*` registram o histórico em `Resultados!B59:B73`. As células u
 MIT. Veja `LICENSE`.
 
 ## Notas de versão
+
+**`Sensibilidade` versão 3 (20/12/2026)** (não testada no Excel; a v2 está em `_arquivo/SensibilidadeV2.bas`):
+
+- Choques passam de `D8` e `D9` para `D90` (Opex, linhas) e `D91` (Capex, colunas), as células que `Premissas!H51` e `H49` leem na aba refeita. A v2 gravava em `D8`, que guarda a fórmula do canto do bloco de VPL, e a devolvia como valor fixo.
+- Antes de rodar, confere os rótulos `C90` ("Opex") e `C91` ("Capex") e se `D90` e `D91` estão em zero; se não, para sem alterar nada.
+- Bloco de VCPM: em cada célula, a contraprestação (`Resultados!H41`) é ajustada pelo método da secante até o VPL (`Resultados!D13`) ficar abaixo de R$ 1 em módulo, com a taxa do ativo financeiro (`G41`) fixa. Na v2 esse bloco repetia a VCPM da base. Nos demais blocos, a VCPM fica na base.
+- Ao terminar ou cancelar, `D90`, `D91` e `H41` voltam ao estado original (fórmula como fórmula) e o modo de cálculo é restaurado.
+- Teste sugerido: bloco de VCPM com 1 passo de 20% numa cópia do MEF, comparando os cantos e o centro com a grade gravada pelo motor Python.
 
 **Revisão de dezembro de 2026** (macros novas e revisão das existentes; ainda não importadas no MEF v13):
 
